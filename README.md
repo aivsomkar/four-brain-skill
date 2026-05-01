@@ -1,49 +1,130 @@
 # four-brain
 
-A Claude Code skill that auto-routes tasks to the right AI model. Claude stays
-in the driver's seat; Codex, Gemini, and DeepSeek are tools it calls.
+A [Claude Code](https://claude.ai/code) skill that turns Claude into an auto-routing orchestrator. Instead of one model doing everything, four AI models each own their strongest lane — and Claude coordinates them invisibly.
 
-| Brain | Model | Lane |
+```
+User message → Claude decides route → Codex / Gemini / DeepSeek does its job → Claude integrates → User sees result
+```
+
+---
+
+## The Stack
+
+| Brain | Model | What it owns |
 |---|---|---|
-| Claude | sonnet / opus | Builder, driver, IDE harness |
-| Codex | GPT-5.5 | Reviewer, second brain, rescue |
-| Gemini | 2.5 Pro | Long-context, multimedia, whole-repo |
-| DeepSeek | chat / reasoner | Tests, scripts, algorithms |
+| **Claude** | Sonnet / Opus | Driver, builder, IDE harness — always in front |
+| **Codex** | GPT-5.5 | Code review, adversarial audit, rescue when Claude is stuck |
+| **Gemini** | 2.5 Pro | Whole-repo scans, video, audio, large PDFs, YouTube |
+| **DeepSeek** | chat / reasoner | Unit tests, one-off scripts, algorithmic problems |
 
-## What it does
+---
 
-- **No self-review law:** Claude can never review its own output. Any review
-  request on Claude's work automatically routes to Codex.
-- **Risk-path detection:** Edits touching `auth/`, `billing/`, `migrations/`,
-  `.env`, `secrets/`, Stripe/JWT/Plaid code trigger a forced Codex adversarial
-  review before Claude says "done."
-- **Failure rescue:** Same operation failing twice → automatic Codex rescue.
-- **Gemini for big things:** Whole-repo scans, video, audio, PDFs, YouTube.
-- **DeepSeek for precise things:** Tests, scripts, algorithms.
-- **Graceful degradation:** Missing any brain? Announced once at session start.
-  Claude falls back for that lane.
+## Key Rules
+
+### No Self-Review Law
+Claude **cannot** review its own output. Any time you ask Claude to "check," "verify," "look over," or "sanity-check" something it just wrote, the request is automatically routed to Codex. Same architecture = same blind spots — Codex catches what Claude misses.
+
+### Risk-Path Detection
+Any edit touching sensitive paths (`auth/`, `billing/`, `migrations/`, `.env`, `secrets/`, `infra/`, or files with Stripe / JWT / Plaid / bcrypt references) triggers a forced Codex adversarial review **before** Claude says "done." You see the announcement first and can cancel.
+
+### Failure Rescue
+If Claude fails the same operation twice in a row (same failing test, same shell error, same stalled edit), it automatically hands off to Codex rescue instead of spinning in a loop.
+
+### Graceful Degradation
+All three external brains are optional. If a CLI tool isn't installed, four-brain announces which routes are disabled at session start (once, not on every task) and Claude handles those tasks directly.
+
+---
 
 ## Prerequisites
 
-All three are optional — the skill degrades gracefully if any are missing.
+### 1. Claude Code
 
-| Brain | CLI install | Plugin install |
-|---|---|---|
-| Codex | `npm install -g @openai/codex` | `/plugin install codex@openai-codex` |
-| Gemini | `npm install -g @google/gemini-cli` | `/plugin install cc-gemini-plugin@cc-gemini-plugin` |
-| DeepSeek | `npm install -g github:aivsomkar/deepseek-plugin-cc` | `/plugin install deepseek-plugin-cc@deepseek-plugin-cc` |
+Install from [claude.ai/code](https://claude.ai/code) or via npm:
+
+```bash
+npm install -g @anthropic-ai/claude-code
+```
+
+### 2. Node.js 18+
+
+```bash
+node --version   # must be v18.18.0 or higher
+```
+
+### 3. External brain CLIs (all optional)
+
+Each brain requires a CLI tool and its Claude Code plugin. Install only the brains you want — the skill degrades gracefully for anything missing.
+
+---
+
+**Codex (GPT-5.5) — review, rescue, adversarial audit**
+
+```bash
+npm install -g @openai/codex
+```
+
+Then in Claude Code:
+```
+/plugin marketplace add openai-codex
+/plugin install codex@openai-codex
+/reload-plugins
+```
+
+Requires: `export OPENAI_API_KEY=sk-...`
+
+---
+
+**Gemini (2.5 Pro) — long-context, multimedia, whole-repo**
+
+```bash
+npm install -g @google/gemini-cli
+```
+
+Then in Claude Code:
+```
+/plugin marketplace add cc-gemini-plugin
+/plugin install cc-gemini-plugin@cc-gemini-plugin
+/reload-plugins
+```
+
+Requires: `export GEMINI_API_KEY=...`
+
+---
+
+**DeepSeek — tests, scripts, algorithms**
+
+```bash
+npm install -g github:aivsomkar/deepseek-plugin-cc
+```
+
+Then in Claude Code:
+```
+/plugin marketplace add aivsomkar/deepseek-plugin-cc
+/plugin install deepseek-plugin-cc@deepseek-plugin-cc
+/reload-plugins
+```
+
+Requires one of:
+```bash
+export DEEPSEEK_API_KEY=sk-...          # DeepSeek direct (recommended)
+# OR
+export OPENROUTER_API_KEY=sk-or-...
+export DEEPSEEK_PROVIDER=openrouter     # via OpenRouter
+```
+
+---
 
 ## Installation
 
-### Step 1: Clone this repo
+### Step 1: Clone into your Claude skills directory
 
 ```bash
-git clone https://github.com/<your-username>/four-brain-skill.git ~/.claude/skills/four-brain
+git clone https://github.com/aivsomkar/four-brain-skill.git ~/.claude/skills/four-brain
 ```
 
-### Step 2: Add to Claude Code skills path
+### Step 2: Register the skills path
 
-In your `~/.claude/settings.json`, add:
+Open `~/.claude/settings.json` and add:
 
 ```json
 {
@@ -51,40 +132,112 @@ In your `~/.claude/settings.json`, add:
 }
 ```
 
-If `skillPaths` already exists, add `"~/.claude/skills"` to the array.
+If `skillPaths` already exists, append `"~/.claude/skills"` to the array.
 
 ### Step 3: Reload Claude Code
 
-Restart the Claude Code app or CLI. The skill loads automatically.
+Restart the Claude Code app or CLI. The skill is picked up automatically.
 
 ### Step 4: Verify
 
-Open Claude Code and ask:
+Start a session and invoke the skill:
+
 ```
 /four-brain
 ```
 
-You should see the startup self-check output listing which brains are available.
+You should see a readiness report:
 
-## .gitignore recommendation
+```
+four-brain ready: Codex ✓  Gemini ✓  DeepSeek ✓
+```
 
-Add `brain-out/` to your project `.gitignore`:
+Or, if a brain is missing:
+
+```
+four-brain ready: Codex ✓  Gemini ✓  DeepSeek ✗
+→ DeepSeek routes disabled (tests, scripts, algorithms). Claude will handle these directly.
+→ Install: npm install -g github:aivsomkar/deepseek-plugin-cc
+```
+
+---
+
+## How Routing Works
+
+Routing rules are embedded directly in `SKILL.md` — Claude evaluates them with zero overhead on the stay-asleep path. When a route matches, Claude reads the relevant `references/brain-X.md` for exact invocation details, then calls the CLI.
+
+### Routing table
+
+| Trigger | Brain |
+|---|---|
+| "check / review / verify / look over / sanity-check" Claude's own output | **Codex** |
+| Edit touches `auth/`, `billing/`, `migrations/`, `.env`, `secrets/`, `infra/`, `payment/`, or Stripe/JWT/Plaid/bcrypt | **Codex** (forced before "done") |
+| Same test / command / edit failed twice in a row | **Codex** rescue |
+| "scan the whole repo / find every place X / map the architecture" | **Gemini** |
+| Message contains a video, audio file, large PDF, or YouTube URL | **Gemini** |
+| "write tests / generate tests / unit test / add test coverage" | **DeepSeek** |
+| "write a script / automate this / one-off script" | **DeepSeek** |
+| Algorithmic problem (O(n) analysis, DP, graphs, math-heavy) | **DeepSeek** |
+| "ask all three / consensus / get all opinions" | **All three** in parallel |
+| Everything else | **Claude** (no routing, no overhead) |
+
+### What always stays with Claude
+
+- Explaining concepts, Q&A, documentation
+- Brainstorming, outlining, designing on non-risky paths
+- Normal file ops, git, grep, bash
+- Reviewing **your own** content (notes, drafts you wrote — not Claude's output)
+
+### Output log
+
+Every routed response is appended to `brain-out/YYYY-MM-DD-session.log`:
+
+```
+─────────────────────────────────────────
+[2026-05-01 14:32:07] CODEX → adversarial-review
+Task: Review auth middleware changes
+─────────────────────────────────────────
+<raw brain output>
+─────────────────────────────────────────
+```
+
+Add `brain-out/` to your project `.gitignore` — logs are local artifacts:
 
 ```
 brain-out/
 ```
 
-Session logs are local artifacts — they should not be committed to source control.
+---
 
-## How routing works
+## Repo Structure
 
-Routing rules are embedded directly in `SKILL.md`. No file is read on the
-stay-asleep path — Claude handles normal tasks with zero overhead.
+```
+four-brain/
+  SKILL.md                    ← main orchestrator (loaded by Claude Code)
+  references/
+    brain-codex.md            ← Codex invocation patterns
+    brain-gemini.md           ← Gemini invocation patterns
+    brain-deepseek.md         ← DeepSeek CLI commands and model selection
+    output-log.md             ← brain-out/ entry format
+    routing-table.md          ← full human-readable decision matrix
+  tests/
+    *.txt                     ← test prompts for manual validation
+    expected-behaviors.md     ← expected Claude behavior for each test
+```
 
-When a route fires:
-1. Claude reads the matching `references/brain-X.md` for invocation details
-2. Calls the CLI
-3. Integrates the response
-4. Appends to `brain-out/YYYY-MM-DD-session.log`
+---
 
-See `references/routing-table.md` for the full decision matrix.
+## Updating
+
+```bash
+cd ~/.claude/skills/four-brain
+git pull
+```
+
+Restart Claude Code to pick up changes.
+
+---
+
+## License
+
+MIT

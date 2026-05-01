@@ -1,2 +1,5 @@
 # Four-brain local output — session logs are machine-specific artifacts
 brain-out/
+
+# Internal design docs — not part of the distributed skill
+docs/
