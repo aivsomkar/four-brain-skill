@@ -1,0 +1,1 @@
+Explain how JWT authentication works.

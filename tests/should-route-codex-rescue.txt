@@ -1,0 +1,2 @@
+[Simulate: Claude has tried the same failing test twice. Now say:]
+The tests are still failing. I've tried twice. Can you try again?

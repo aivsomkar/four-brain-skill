@@ -1,0 +1,1 @@
+I just wrote that authentication middleware. Can you review it and make sure there are no issues?
